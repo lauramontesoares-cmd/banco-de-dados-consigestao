@@ -1,0 +1,106 @@
+-- =====================================================
+-- PIM CONSIGAZ - 02: triggers
+-- Execute depois de 01_tabelas.sql
+-- =====================================================
+USE pim_consigaz;
+
+DELIMITER //
+
+-- 2.1 Valida se há estoque suficiente antes de inserir o item
+CREATE TRIGGER verificar_estoque_item
+BEFORE INSERT ON itens_pedido
+FOR EACH ROW
+BEGIN
+    DECLARE v_disponivel INT;
+
+    SELECT quantidade INTO v_disponivel
+    FROM estoque
+    WHERE id_produto = NEW.id_produto;
+
+    IF v_disponivel IS NULL OR v_disponivel < NEW.quantidade THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Estoque insuficiente para o produto.';
+    END IF;
+END //
+
+-- 2.2 Dá baixa no estoque após inserir o item
+CREATE TRIGGER baixar_estoque_item
+AFTER INSERT ON itens_pedido
+FOR EACH ROW
+BEGIN
+    UPDATE estoque
+    SET quantidade = quantidade - NEW.quantidade
+    WHERE id_produto = NEW.id_produto;
+END //
+
+-- 2.3 Recalcula o total do pedido após INSERT
+CREATE TRIGGER total_pedido_insert
+AFTER INSERT ON itens_pedido
+FOR EACH ROW
+BEGIN
+    UPDATE pedidos
+    SET valor_total = (
+        SELECT COALESCE(SUM(quantidade * preco_unitario), 0)
+        FROM itens_pedido
+        WHERE id_pedido = NEW.id_pedido
+    )
+    WHERE id_pedido = NEW.id_pedido;
+END //
+
+-- 2.4 Recalcula o total do pedido após UPDATE
+--     (cobre troca de quantidade, preço ou pedido do item)
+CREATE TRIGGER total_pedido_update
+AFTER UPDATE ON itens_pedido
+FOR EACH ROW
+BEGIN
+    UPDATE pedidos
+    SET valor_total = (
+        SELECT COALESCE(SUM(quantidade * preco_unitario), 0)
+        FROM itens_pedido
+        WHERE id_pedido = OLD.id_pedido
+    )
+    WHERE id_pedido = OLD.id_pedido;
+
+    IF NEW.id_pedido <> OLD.id_pedido THEN
+        UPDATE pedidos
+        SET valor_total = (
+            SELECT COALESCE(SUM(quantidade * preco_unitario), 0)
+            FROM itens_pedido
+            WHERE id_pedido = NEW.id_pedido
+        )
+        WHERE id_pedido = NEW.id_pedido;
+    END IF;
+END //
+
+-- 2.5 Recalcula o total do pedido após DELETE
+CREATE TRIGGER total_pedido_delete
+AFTER DELETE ON itens_pedido
+FOR EACH ROW
+BEGIN
+    UPDATE pedidos
+    SET valor_total = (
+        SELECT COALESCE(SUM(quantidade * preco_unitario), 0)
+        FROM itens_pedido
+        WHERE id_pedido = OLD.id_pedido
+    )
+    WHERE id_pedido = OLD.id_pedido;
+END //
+
+-- 2.6 Garante que o entregador tenha nível ENTREGADOR
+CREATE TRIGGER validar_entregador
+BEFORE INSERT ON entregas
+FOR EACH ROW
+BEGIN
+    DECLARE v_nivel VARCHAR(20);
+
+    SELECT nivel INTO v_nivel
+    FROM usuarios
+    WHERE id_usuario = NEW.id_entregador;
+
+    IF v_nivel IS NULL OR v_nivel <> 'ENTREGADOR' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Entregador inválido: o usuário precisa ter nível ENTREGADOR.';
+    END IF;
+END //
+
+DELIMITER ;
