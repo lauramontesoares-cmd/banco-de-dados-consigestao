@@ -1,0 +1,32 @@
+-- =====================================================
+-- PIM CONSIGAZ - 03: dados iniciais
+-- Execute depois de 02_triggers.sql
+-- =====================================================
+USE pim_consigaz;
+
+-- 3.1 Usuários
+INSERT INTO usuarios (nome, login, senha, nivel) VALUES
+    ('Administrador', 'admin',      '1234', 'ADMINISTRADOR'),
+    ('Atendente',     'atendente',  '1234', 'ATENDENTE'),
+    ('Entregador',    'entregador', '1234', 'ENTREGADOR');
+
+-- 3.2 Clientes
+INSERT INTO clientes (nome, login, senha, telefone, endereco) VALUES
+    ('Godofredo',      'godofredo', '1234', '(12) 99999-1111',
+     'Rua das Flores, 100 - Taubaté - SP'),
+    ('Ariana Grande',  'ariana',    '1234', '(12) 98888-2222',
+     'Avenida Brasil, 200 - São José dos Campos - SP'),
+    ('Dolores Santos', 'Dolores',   '1234', '(12) 99999-1111',
+     'Rua das Flores, 100 - Taubaté - SP');
+
+-- 3.3 Produtos (preços finais)
+INSERT INTO produtos (tipo, preco) VALUES
+    ('P13', 110.00),
+    ('P20', 250.00),
+    ('P45', 450.00);
+
+-- 3.4 Estoque inicial
+INSERT INTO estoque (id_produto, quantidade) VALUES
+    (1, 50),
+    (2, 30),
+    (3, 20);
